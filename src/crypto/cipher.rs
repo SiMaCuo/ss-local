@@ -43,7 +43,7 @@ impl CipherMethod {
         match self {
             CipherMethod::Aes256Gcm | CipherMethod::Chacha20IetfPoly1305 => {
                 let mut nonce = BytesMut::zeroed(aead::NONCE_LEN);
-                rand::fill(&mut nonce);
+                rand::fill(&mut nonce).expect("gen random bytes failure");
                 return nonce;
             }
         }
