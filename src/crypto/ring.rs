@@ -49,9 +49,7 @@ impl RingAeadCipher {
     }
 
     fn increse_nonce(&mut self) {
-        unsafe {
-            libsodium_sys::sodium_increment(self.nonce.as_mut_ptr(), self.nonce.len());
-        }
+        sodium_increment(&mut self.nonce);
     }
 }
 
@@ -109,5 +107,15 @@ impl AeadEncryptor for RingAeadCipher {
         self.increse_nonce();
 
         rlt
+    }
+}
+
+fn sodium_increment(nonce: &mut [u8]) {
+    for byte in nonce.iter_mut() {
+        let (next, carry) = byte.overflowing_add(1);
+        *byte = next;
+        if !carry {
+            return;
+        }
     }
 }

@@ -2,7 +2,7 @@ use crate::crypto::cipher::CipherMethod;
 #[cfg(target_os = "windows")]
 use crate::fc::acl::{Acl, AclResult};
 use bytes::Bytes;
-use serde_derive::Deserialize;
+use serde::Deserialize;
 use std::{
     fs::File,
     io::{Error, ErrorKind},
