@@ -6,7 +6,7 @@ use ring as cipher;
 use cipher::{
     aead::{self, AES_256_GCM, CHACHA20_POLY1305},
     hkdf,
-    rand,
+    rand::{SystemRandom, SecureRandom},
 };
 
 use bytes::{Bytes, BytesMut};
@@ -80,7 +80,7 @@ impl CipherMethod {
 
     pub fn gen_salt(&self) -> Bytes {
         let mut salt = BytesMut::zeroed(self.salt_len());
-        rand::fill(&mut salt).expect("gen salt failure");
+        SystemRandom::new().fill(&mut salt).expect("gen salt failure");
 
         salt.freeze()
     }
