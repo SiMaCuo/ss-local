@@ -39,10 +39,9 @@ fn main() {
     log4.push(Path::new(matches.value_of("logconfig").unwrap_or("files/log4rs.json")));
     if log4.is_file() == false {
         let msg = format!(
-            "ss-local log configure file not found at: {:?}, use --help option for more information.",
-            log4
+            "ss-local log configure file not found at: {log4:?}, use --help option for more information."
         );
-        println!("{}", msg);
+        println!("{msg}");
 
         return;
     }
@@ -52,19 +51,18 @@ fn main() {
     conf.push(Path::new(matches.value_of("config").unwrap_or("files/config.json")));
     if conf.is_file() == false {
         let msg = format!(
-            "ss-local configure file not found at: {:?}, use --help option for more information.",
-            conf
+            "ss-local configure file not found at: {conf:?}, use --help option for more information."
         );
-        println!("{}", msg);
-        info!("{}", msg);
+        println!("{msg}");
+        info!("{msg}");
 
         return;
     }
 
     let _ = service::Service::new(dir, &conf)
         .map_err(|err| {
-            println!("launch failed: {}", err);
-            info!("launch failed: {}", err);
+            println!("launch failed: {err}");
+            info!("launch failed: {err}");
 
             err
         })

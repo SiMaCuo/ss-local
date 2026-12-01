@@ -288,7 +288,7 @@ impl Address {
 
             Address::DomainName(dmname, port) => {
                 let mut v: Vec<SocketAddr> = Vec::new();
-                if let Ok(addrs) = format!("{}:{}", dmname, port).to_socket_addrs() {
+                if let Ok(addrs) = format!("{dmname}:{port}").to_socket_addrs() {
                     v = addrs.collect();
                 }
 
@@ -333,8 +333,8 @@ impl Address {
 impl Debug for Address {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         match self {
-            Address::SocketAddr(addr) => write!(f, "{}", addr),
-            Address::DomainName(dmname, port) => write!(f, "{}:{}", dmname, port),
+            Address::SocketAddr(addr) => write!(f, "{addr}"),
+            Address::DomainName(dmname, port) => write!(f, "{dmname}:{port}"),
         }
     }
 }

@@ -114,7 +114,7 @@ where
 async fn exchange_salt(remote_stream: &mut TcpStream, m: CipherMethod) -> io::Result<(Bytes, Bytes)> {
     let local_salt = m.gen_salt();
     if let Err(e) = remote_stream.write_all(&local_salt[..]).await {
-        debug!("write local salt to remote stream failed {}", e);
+        debug!("write local salt to remote stream failed {e}");
 
         return Err(e);
     }
@@ -126,14 +126,14 @@ async fn exchange_salt(remote_stream: &mut TcpStream, m: CipherMethod) -> io::Re
                 if n == m.salt_len() {
                     Bytes::copy_from_slice(&buf[0..n])
                 } else {
-                    debug!("recv remote salt error, need {} bytes, but {} bytes", m.salt_len(), n);
+                    debug!("recv remote salt error, need {} bytes, but {n} bytes", m.salt_len());
 
                     return Err(io::ErrorKind::InvalidData.into());
                 }
             }
 
             Err(e) => {
-                debug!("recve remote salt error {}", e);
+                debug!("recve remote salt error {e}");
 
                 return Err(e);
             }
@@ -154,7 +154,7 @@ async fn proxy_shadowsock<'a>(
         Ok(s) => s,
 
         Err(e) => {
-            debug!("connect ss server failed {}", e);
+            debug!("connect ss server failed {e}");
             return;
         }
     };
@@ -162,7 +162,7 @@ async fn proxy_shadowsock<'a>(
     let (local_salt, remote_salt) = match exchange_salt(&mut remote_stream, shared_conf.method()).await {
         Ok((ls, rs)) => (ls, rs),
         Err(e) => {
-            debug!("exchange salt failed: {}", e);
+            debug!("exchange salt failed: {e}");
             return;
         }
     };
@@ -176,7 +176,7 @@ async fn proxy_shadowsock<'a>(
     );
 
     if let Err(e) = enc_writer.write_all(&url[..]).await {
-        debug!("encrypt write url to ss server failed: {}", e);
+        debug!("encrypt write url to ss server failed: {e}");
 
         return;
     }
@@ -188,7 +188,7 @@ async fn proxy_shadowsock<'a>(
         remote_salt,
     );
 
-    let host_name = format!("{:?}", address);
+    let host_name = format!("{address:?}");
     proxy_copy(lr, lw, &mut dec_reader, &mut enc_writer, &host_name, &peer_addr).await;
 }
 
@@ -219,15 +219,15 @@ async fn proxy_copy<'a, R, W>(
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
-    debug!("{} <- {}, two-way copying", host_name, peer_addr);
+    debug!("{host_name} <- {peer_addr}, two-way copying");
     let act = Activity::new();
 
     tokio::select! {
         _ = {
-            copy_into(local_read, remote_write, &act, format!("{} <- {}", host_name, peer_addr))
+            copy_into(local_read, remote_write, &act, format!("{host_name} <- {peer_addr}"))
         } => {},
         _ = {
-            copy_into(remote_read, local_write, &act, format!("{} -> {}", host_name, peer_addr))
+            copy_into(remote_read, local_write, &act, format!("{host_name} -> {peer_addr}"))
         } => {},
         _ = {
             idle_timeouts(&act, Duration::from_secs(600), Duration::from_secs(3600))
@@ -240,7 +240,7 @@ async fn proxy_copy<'a, R, W>(
 async fn run_socks5_connection(shared_conf: Arc<SsConfig>, stream: TcpStream) {
     let (mut lr, mut lw) = stream.into_split();
     if let Some(e) = socks5::Socks5HandShake::deal_with(&mut lr, &mut lw).await {
-        debug!("local socks5 handshake failed {}", e);
+        debug!("local socks5 handshake failed {e}");
 
         return;
     }
@@ -249,7 +249,7 @@ async fn run_socks5_connection(shared_conf: Arc<SsConfig>, stream: TcpStream) {
     let url_len = match socks5::TcpConnect::deal_with(&mut lr, &mut lw, &mut url[..]).await {
         Ok(n) => n,
         Err(e) => {
-            info!("local socks5 read address failed {}", e);
+            info!("local socks5 read address failed {e}");
 
             return;
         }
@@ -259,13 +259,13 @@ async fn run_socks5_connection(shared_conf: Arc<SsConfig>, stream: TcpStream) {
     #[cfg(target_os = "windows")]
     {
         match acl_match_address(&shared_conf, &address) {
-            AclResult::Reject => debug!("{:?} reject", address),
+            AclResult::Reject => debug!("{address:?} reject"),
             AclResult::ByPass => {
-                debug!("{:?} bypass", address);
+                debug!("{address:?} bypass");
                 proxy_http(&mut lr, &mut lw, &address).await;
             }
             AclResult::RemoteProxy => {
-                info!("{:?}, proxy", address);
+                info!("{address:?}, proxy");
                 proxy_shadowsock(&shared_conf, &mut lr, &mut lw, &address, &url[..url_len]).await;
             }
         }
@@ -302,14 +302,14 @@ impl Service {
                         }
 
                         Err(e) => {
-                            info!("Accept connection failed: {:?}", e);
+                            info!("Accept connection failed: {e:?}");
                         }
                     }
                 }
             }
 
             Err(e) => {
-                info!("Listen on: {}, failed {:?}", self.config.listen_addr(), e);
+                info!("Listen on: {}, failed {e:?}", self.config.listen_addr());
             }
         }
     }

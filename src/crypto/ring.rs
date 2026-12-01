@@ -65,10 +65,9 @@ impl AeadDecryptor for RingAeadCipher {
 
                 Err(e) => {
                     error!(
-                        "AEAD decrypt failed, nonce={:?}, tag={:?}, err={:?}",
+                        "AEAD decrypt failed, nonce={:?}, tag={:?}, err={e:?}",
                         ByteStr::new(self.nonce.as_ref()),
-                        ByteStr::new(&in_out[..self.tag_len]),
-                        e
+                        ByteStr::new(&in_out[..self.tag_len])
                     );
 
                     Err(Error::new(ErrorKind::Other, "aead decrypt failed"))

@@ -70,7 +70,7 @@ where
             if this.pos == this.cap && !this.read_done {
                 let mut read_buf = ReadBuf::new(&mut this.buf);
                 let _ready = Pin::new(&mut this.reader).poll_read(cx, &mut read_buf);
-                log::debug!("{}, poll read {:?}", this.name, _ready);
+                log::debug!("{}, poll read {_ready:?}", this.name);
                 let nread = read_buf.filled().len();
                 this.pos = 0;
                 this.cap = nread;
@@ -88,7 +88,7 @@ where
                         }
                     }
                     Ready(Err(e)) => {
-                        log::debug!("{}, poll read done, {:?}", this.name, e);
+                        log::debug!("{}, poll read done, {e:?}", this.name);
                         if nread > 0 {
                             this.read_done = true;
                         } else {
@@ -101,7 +101,7 @@ where
             // If our buffer has some data, let's write it out!
             while this.pos < this.cap {
                 let _ready = Pin::new(&mut this.writer).poll_write(cx, &this.buf[this.pos..this.cap]);
-                log::debug!("{}, poll write {:?}", this.name, _ready);
+                log::debug!("{}, poll write {_ready:?}", this.name);
                 match ready!(_ready) {
                     Ok(n) => {
                         this.pos += n;
@@ -111,7 +111,7 @@ where
                         }
                     }
                     Err(e) => {
-                        log::debug!("{}, poll write done, {:?}", this.name, e);
+                        log::debug!("{}, poll write done, {e:?}", this.name);
                         return Ready(Err(e));
                     }
                 }
