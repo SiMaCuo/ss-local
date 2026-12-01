@@ -75,9 +75,7 @@ fn main() {
                 .build()
                 .expect("failed to build tokio runtime");
 
-            rt.block_on(async {
-                srv.serve().await;
-            });
+            rt.block_on(srv.serve());
 
             Ok(())
         });
