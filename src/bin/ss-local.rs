@@ -24,7 +24,7 @@ fn main() {
                 .short("-l")
                 .long("logconfig")
                 .value_name("FILE")
-                .help("log config file, default is files/log4rs.yml")
+                .help("log config file, default is files/log4rs.json")
                 .takes_value(true),
         )
         .get_matches();
@@ -36,7 +36,7 @@ fn main() {
     };
 
     let mut log4 = dir.clone();
-    log4.push(Path::new(matches.value_of("logconfig").unwrap_or("files/log4rs.yml")));
+    log4.push(Path::new(matches.value_of("logconfig").unwrap_or("files/log4rs.json")));
     if log4.is_file() == false {
         let msg = format!(
             "ss-local log configure file not found at: {:?}, use --help option for more information.",

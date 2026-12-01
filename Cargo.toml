@@ -13,10 +13,10 @@ path = "src/bin/ss-local.rs"
 
 [dependencies]
 log = "0.4"
-log4rs = { version = "~1.2.0", default-features = false, features = [
+log4rs = { version = "~1.4.0", default-features = false, features = [
     "config_parsing",
-    "yaml_format",
-    "console_appender",
+    "json_format",
+#    "console_appender",
     "rolling_file_appender",
     "compound_policy",
     "size_trigger",
