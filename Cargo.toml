@@ -13,15 +13,9 @@ path = "src/bin/ss-local.rs"
 
 [dependencies]
 log = "0.4"
-log4rs = { version = "~1.4.0", default-features = false, features = [
-    "config_parsing",
-    "json_format",
-    "rolling_file_appender",
-    "compound_policy",
-    "size_trigger",
-    "fixed_window_roller",
-    "pattern_encoder",
-] }
+#flexi_logger = { version = "~0.32.0", default-features = false, features = [
+#"specfile_without_notification"] }
+flexi_logger = { version = "~0.32.0", default-features = false}
 serde_json = "~1.0.0"
 serde = { version="~1.0.0", features = ["derive"]}
 bytes = "~1.2.1"
