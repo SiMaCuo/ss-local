@@ -1,5 +1,5 @@
 #![windows_subsystem = "windows"]
-use clap::{App, Arg};
+use clap::{Arg, Command};
 use log::info;
 use log4rs;
 use shadowsocks::service;
@@ -7,25 +7,25 @@ use std::path::{Path, PathBuf};
 use tokio;
 
 fn main() {
-    let matches = App::new("ss-local")
+    let matches = Command::new("ss-local")
         .version("0.1.4")
         .author("simacuo")
         .about("shadownsock implementation for learn rustlang")
         .arg(
-            Arg::with_name("config")
-                .short("c")
+            Arg::new("config")
+                .short('c')
                 .long("config")
                 .value_name("FILE")
-                .help("user config file, default is files/config.json")
-                .takes_value(true),
+                .default_value("files/config.json")
+                .help("user config file, default is files/config.json"),
         )
         .arg(
-            Arg::with_name("logconfig")
-                .short("-l")
+            Arg::new("logconfig")
+                .short('l')
                 .long("logconfig")
                 .value_name("FILE")
-                .help("log config file, default is files/log4rs.json")
-                .takes_value(true),
+                .default_value("files/log4rs.json")
+                .help("log config file, default is files/log4rs.json"),
         )
         .get_matches();
 
@@ -36,7 +36,7 @@ fn main() {
     };
 
     let mut log4 = dir.clone();
-    log4.push(Path::new(matches.value_of("logconfig").unwrap_or("files/log4rs.json")));
+    log4.push(Path::new(matches.get_one::<String>("logconfig").unwrap()));
     if log4.is_file() == false {
         let msg = format!(
             "ss-local log configure file not found at: {log4:?}, use --help option for more information."
@@ -48,7 +48,7 @@ fn main() {
     log4rs::init_file(log4, Default::default()).unwrap();
 
     let mut conf = dir.clone();
-    conf.push(Path::new(matches.value_of("config").unwrap_or("files/config.json")));
+    conf.push(Path::new(matches.get_one::<String>("config").unwrap()));
     if conf.is_file() == false {
         let msg = format!(
             "ss-local configure file not found at: {conf:?}, use --help option for more information."
