@@ -55,7 +55,9 @@ fn main() {
         })
         .write_mode(WriteMode::BufferAndFlushWith(
             1024,
-            std::time::Duration::from_millis(500)));
+            std::time::Duration::from_millis(500)))
+        .start()
+        .expect("Failed to start logger");
 
     let dir = {
         let mut p = PathBuf::from(std::env::current_exe().unwrap());
