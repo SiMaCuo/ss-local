@@ -45,8 +45,7 @@ impl SsConfig {
         let local_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), json.local_port);
         let server_addr = format!("{}:{}", json.server_ip, json.server_port).parse().unwrap();
 
-        let mut acl_path = dir.clone();
-        acl_path.push(json.acl);
+        let acl_path = dir.join(json.acl);
         if acl_path.is_file() == false {
             return Err(Error::new(
                 ErrorKind::NotFound,

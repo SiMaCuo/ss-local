@@ -5,7 +5,6 @@ use simplelog::{format_description, ConfigBuilder, LevelFilter, LevelPadding, Wr
 use std::fs::OpenOptions;
 use std::io::BufWriter;
 use shadowsocks::service;
-use std::path::{Path, PathBuf};
 use tokio::{
     self,
     signal::{
@@ -34,11 +33,6 @@ fn main() {
         .build();
     WriteLogger::init(LevelFilter::Info, log_conf, buf_writer).expect("simplelog init FAILED!");
 
-    let dir = {
-        let mut p = PathBuf::from(std::env::current_exe().unwrap());
-        p.pop();
-        p
-    };
     let matches = Command::new("ss-local")
         .version("0.1.4")
         .author("simacuo")
@@ -52,8 +46,8 @@ fn main() {
                 .help("user config file."),
         )
         .get_matches();
-    let mut conf = dir.clone();
-    conf.push(Path::new(matches.get_one::<String>("config").unwrap()));
+    let dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+    let conf = dir.join(matches.get_one::<String>("config").unwrap());
     if conf.is_file() == false {
         let msg = format!(
             "ss-local configure file not found at: {conf:?}, use --help option for more information."
