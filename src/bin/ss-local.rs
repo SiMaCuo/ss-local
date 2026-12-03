@@ -1,10 +1,18 @@
 #![windows_subsystem = "windows"]
 use clap::{Arg, Command};
 use log::info;
-use flexi_logger::{Cleanup, Criterion, FileSpec, Logger, Naming, WriteMode};
+use simplelog::{format_description, ConfigBuilder, LevelFilter, LevelPadding, WriteLogger};
+use std::fs::OpenOptions;
+use std::io::BufWriter;
 use shadowsocks::service;
 use std::path::{Path, PathBuf};
-use tokio;
+use tokio::{
+    self,
+    signal::{
+        self,
+        unix::{SignalKind, signal},
+    },
+};
 
 fn main() {
     let matches = Command::new("ss-local")
@@ -29,35 +37,24 @@ fn main() {
         )
         .get_matches();
 
-    
-    // let __log_conf_path = Path::new(matches.get_one::<String>("logconfig").unwrap());
-    let _logger_handle = Logger::try_with_str("info")
-        .expect("Failed to parse default log spec")
-        .log_to_file(
-            FileSpec::default()
-                .directory("logs")
-                .basename("ss-local"),
-        )
-        .append()
-        .rotate(
-            Criterion::Size(20*1024*1024),
-            Naming::Numbers,
-            Cleanup::KeepLogFiles(5),
-        )
-        .format(|w, now, record| {
-            write!(
-                w,
-                "{} [{}] {}",
-                now.format("%Y-%m-%d %H:%M:%S%.3f"),
-                record.level(),
-                record.args()
-            )
-        })
-        .write_mode(WriteMode::BufferAndFlushWith(
-            1024,
-            std::time::Duration::from_millis(500)))
-        .start()
-        .expect("Failed to start logger");
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("logs/ss-local.log")
+        .expect("open ss-local.log file FAILED!");
+    let buf_writer = BufWriter::with_capacity(1024, file);
+    let mut builder = ConfigBuilder::new();
+    let _ = builder.set_time_offset_to_local();
+    let log_conf = builder.set_time_format_custom(format_description!(
+            "[year]-[month]-[day] [hour]:[minute]:[second].[subsecond digits:3]"
+        ))
+        .set_max_level(LevelFilter::Error)
+        .set_thread_level(LevelFilter::Off)
+        .set_target_level(LevelFilter::Off)
+        .set_location_level(LevelFilter::Off)
+        .set_level_padding(LevelPadding::Off)
+        .build();
+    WriteLogger::init(LevelFilter::Info, log_conf, buf_writer).expect("simplelog init FAILED!");
 
     let dir = {
         let mut p = PathBuf::from(std::env::current_exe().unwrap());
@@ -91,8 +88,17 @@ fn main() {
                 .build()
                 .expect("failed to build tokio runtime");
 
-            rt.block_on(srv.serve());
+            rt.block_on(async {
+                let mut sigterm = signal(SignalKind::terminate()).expect("failed to install SIGTERM handler");
+                tokio::select! {
+                _ = srv.serve() => {}
+                _ = signal::ctrl_c() => { info!("Received SIGINT (Ctrl-C), shutting down..."); }
+                _ = sigterm.recv() => { info!("Received SIGTERM, shutting down..."); }
+                }
+            });
 
             Ok(())
         });
+
+    log::logger().flush();
 }
