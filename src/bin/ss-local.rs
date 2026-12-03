@@ -15,28 +15,6 @@ use tokio::{
 };
 
 fn main() {
-    let matches = Command::new("ss-local")
-        .version("0.1.4")
-        .author("simacuo")
-        .about("shadownsock implementation for learn rustlang")
-        .arg(
-            Arg::new("config")
-                .short('c')
-                .long("config")
-                .value_name("FILE")
-                .default_value("files/config.json")
-                .help("user config file."),
-        )
-        .arg(
-            Arg::new("logconfig")
-                .short('l')
-                .long("logconfig")
-                .value_name("FILE")
-                .default_value("files/flexi.toml")
-                .help("log config file."),
-        )
-        .get_matches();
-
     let file = OpenOptions::new()
         .create(true)
         .append(true)
@@ -61,7 +39,19 @@ fn main() {
         p.pop();
         p
     };
-
+    let matches = Command::new("ss-local")
+        .version("0.1.4")
+        .author("simacuo")
+        .about("shadownsock implementation for learn rustlang")
+        .arg(
+            Arg::new("config")
+                .short('c')
+                .long("config")
+                .value_name("FILE")
+                .default_value("files/config.json")
+                .help("user config file."),
+        )
+        .get_matches();
     let mut conf = dir.clone();
     conf.push(Path::new(matches.get_one::<String>("config").unwrap()));
     if conf.is_file() == false {

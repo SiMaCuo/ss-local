@@ -294,6 +294,7 @@ impl Service {
             Ok(listener) => {
                 println!("Listening on: {}", self.config.listen_addr());
                 info!("Listening on: {}", self.config.listen_addr());
+                log::logger().flush();
                 loop {
                     match listener.accept().await {
                         Ok((stream, _)) => {
