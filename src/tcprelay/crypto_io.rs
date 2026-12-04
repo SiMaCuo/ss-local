@@ -2,7 +2,12 @@ use super::{
     ENC_CHUNK_LEN,
     buf::{self, BufReader},
 };
-use crate::crypto::{BoxAeadDecryptor, BoxAeadEncryptor, cipher::CipherMethod, new_aead_decryptor, new_aead_encryptor};
+use crate::crypto::{
+    aead::{AeadDecryptor, AeadEncryptor},
+    cipher::CipherMethod,
+    new_aead_decryptor,
+    new_aead_encryptor,
+};
 use byteorder::{BigEndian, ByteOrder};
 use bytes::{Bytes, BytesMut};
 use core::task::{
@@ -32,7 +37,7 @@ where
 {
     reader: BufReader<R>,
     read_step: ReadingStep,
-    cipher: BoxAeadDecryptor,
+    cipher: AeadDecryptor,
     tag_len: usize,
 }
 
@@ -163,7 +168,7 @@ where
     W: AsyncWrite + Unpin,
 {
     writer: W,
-    cipher: BoxAeadEncryptor,
+    cipher: AeadEncryptor,
     enc_data: BytesMut,
     remaining: BytesMut,
     pos: usize,

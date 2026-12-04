@@ -1,9 +1,32 @@
 use std::io;
+use super::RingAeadCipher;
 
-pub trait AeadDecryptor {
-    fn decrypt(&mut self, in_out: &mut [u8]) -> io::Result<()>;
+pub enum AeadDecryptor {
+    Ring(RingAeadCipher),
 }
 
-pub trait AeadEncryptor {
-    fn encrypt(&mut self, in_out: &mut [u8]) -> io::Result<()>;
+impl AeadDecryptor {
+    pub fn decrypt(&mut self, in_out: &mut [u8]) -> io::Result<()>
+    {
+        match self {
+            AeadDecryptor::Ring(cipher) => cipher.decrypt(in_out)
+        }
+    }
 }
+
+
+pub enum AeadEncryptor {
+    Ring(RingAeadCipher),
+}
+
+impl AeadEncryptor {
+     pub fn encrypt(&mut self, in_out: &mut [u8]) -> io::Result<()>
+     {
+        match self {
+            AeadEncryptor::Ring(cipher) => cipher.encrypt(in_out)
+        }
+     }
+}
+
+
+

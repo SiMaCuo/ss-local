@@ -6,7 +6,6 @@ use ring as crypto;
 use super::cipher::CipherMethod::{self, *};
 use crypto::aead::{AES_256_GCM, Aad, CHACHA20_POLY1305, LessSafeKey, Nonce, UnboundKey};
 
-use super::aead::{AeadDecryptor, AeadEncryptor};
 use byte_string::ByteStr;
 use bytes::{Bytes, BytesMut};
 use log::error;
@@ -21,10 +20,8 @@ pub struct RingAeadCipher {
 impl RingAeadCipher {
     pub fn new(method: CipherMethod, key_derive_from_pass: &[u8], salt: &[u8]) -> Self {
         let secret_key = method.make_secret_key(key_derive_from_pass, salt);
-        let cryptor = RingAeadCipher::new_cryptor(method, &secret_key);
-
         RingAeadCipher {
-            cryptor,
+            cryptor: RingAeadCipher::new_cryptor(method, &secret_key),
             nonce: method.nonce(),
             tag_len: method.tag_len(),
         }
@@ -48,13 +45,7 @@ impl RingAeadCipher {
         LessSafeKey::new(unbound_key)
     }
 
-    fn increse_nonce(&mut self) {
-        sodium_increment(&mut self.nonce);
-    }
-}
-
-impl AeadDecryptor for RingAeadCipher {
-    fn decrypt(&mut self, in_out: &mut [u8]) -> io::Result<()> {
+    pub fn decrypt(&mut self, in_out: &mut [u8]) -> io::Result<()> {
         let rlt = {
             match self.cryptor.open_in_place(
                 Nonce::try_assume_unique_for_key(&self.nonce).unwrap(),
@@ -79,10 +70,8 @@ impl AeadDecryptor for RingAeadCipher {
 
         rlt
     }
-}
 
-impl AeadEncryptor for RingAeadCipher {
-    fn encrypt(&mut self, in_out: &mut [u8]) -> io::Result<()> {
+    pub fn encrypt(&mut self, in_out: &mut [u8]) -> io::Result<()> {
         let (cipher_in_plain_out, tag) = in_out.split_at_mut(in_out.len() - self.tag_len);
         let rlt = {
             match self.cryptor.seal_in_place_separate_tag(
@@ -106,6 +95,10 @@ impl AeadEncryptor for RingAeadCipher {
         self.increse_nonce();
 
         rlt
+    }
+
+    fn increse_nonce(&mut self) {
+        sodium_increment(&mut self.nonce);
     }
 }
 
