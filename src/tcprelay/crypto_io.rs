@@ -33,7 +33,6 @@ where
     reader: BufReader<R>,
     read_step: ReadingStep,
     cipher: BoxAeadDecryptor,
-    len: Box<[u8]>,
     tag_len: usize,
 }
 
@@ -47,7 +46,6 @@ where
             reader: BufReader::new(r),
             read_step: ReadingStep::Length,
             cipher: new_aead_decryptor(method, &key_derive_from_pass, &salt),
-            len: Box::from(vec![0u8; 2 + tag_len]),
             tag_len,
         }
     }
@@ -76,12 +74,10 @@ where
                     }
 
                     if expect_len <= self.reader.len() {
-                        let ciphertext = self.reader.buffer();
-                        self.len[..expect_len].copy_from_slice(&ciphertext[..expect_len]);
-                        let _ = self.cipher.decrypt(&mut self.len[..expect_len]);
+                        let ciphertext = &mut self.reader.buffer()[..expect_len];
+                        let _ = self.cipher.decrypt(ciphertext);
+                        let data_len = BigEndian::read_u16(&ciphertext[..2]) as usize;
                         self.reader.consume(expect_len);
-
-                        let data_len = BigEndian::read_u16(&self.len[..2]) as usize;
                         self.read_step = ReadingStep::Data(data_len);
                     } else {
                         debug_assert!(fillbuf_pending);
@@ -104,8 +100,6 @@ where
                             match self.reader.poll_fill_buf(cx) {
                                 Ready(Ok(n)) => {
                                     if n == 0 {
-                                        // is returning `UnexpectedEof` mandatory when
-                                        // hitting EOF mid-way through reading the frame body?
                                         return (Ready(Ok(0)), copy_len);
                                     }
                                 }
