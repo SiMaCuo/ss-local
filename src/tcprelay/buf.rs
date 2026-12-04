@@ -122,6 +122,9 @@ impl BufferPool {
     }
 
     pub fn release(&self, buf: BytesMut) {
+        if buf.len() != DEFAULT_BUF_SIZE || self.queue.len() > POOL_SIZE {
+            return;
+        }
         let _ = self.queue.push(buf);
     }
 }
