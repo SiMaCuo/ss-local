@@ -1,10 +1,10 @@
-use super::{buf::DEFAULT_BUF_SIZE, timeout::*};
+use super::{buf, timeout::*};
+use bytes::BytesMut;
 use core::task::{
     Context,
     Poll::{self, Pending, Ready},
 };
 use std::{
-    boxed::Box,
     io::{ErrorKind, Result},
     marker::Unpin,
     pin::Pin,
@@ -23,7 +23,7 @@ pub struct CopyInto<'a, R: ?Sized, W: ?Sized> {
     writer: &'a mut W,
     act: &'a Activity,
     read_done: bool,
-    buf: Box<[u8]>,
+    buf: BytesMut,
     pos: usize,
     cap: usize,
     amt: usize,
@@ -45,7 +45,7 @@ where
             writer,
             act,
             read_done: false,
-            buf: Box::new([0; DEFAULT_BUF_SIZE]),
+            buf: buf::pool().acquire(),
             pos: 0,
             cap: 0,
             amt: 0,
@@ -117,7 +117,6 @@ where
                 }
             }
 
-            
             if this.pos == this.cap && this.read_done {
                 let _ = ready!(Pin::new(&mut this.writer).poll_flush(cx))?;
                 return Ready(Ok(this.amt));
@@ -130,11 +129,17 @@ where
     }
 }
 
-
 pub fn copy_into<'a, R, W>(r: &'a mut R, w: &'a mut W, act: &'a Activity, name: String) -> CopyInto<'a, R, W>
 where
     R: AsyncRead + ?Sized + Unpin,
     W: AsyncWrite + ?Sized + Unpin,
 {
     CopyInto::new(r, w, act, name)
+}
+
+impl<R: ?Sized, W: ?Sized> Drop for CopyInto<'_, R, W> {
+    fn drop(&mut self) {
+        let data = std::mem::replace(&mut self.buf, BytesMut::new());
+        buf::pool().release(data);
+    }
 }

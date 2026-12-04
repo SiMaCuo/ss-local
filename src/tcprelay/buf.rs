@@ -1,16 +1,19 @@
 use super::KB;
+use bytes::BytesMut;
 use core::task::{
     Context,
     Poll::{self, *},
 };
-use std::{io::Error, pin::Pin};
+use crossbeam_queue::ArrayQueue;
+use std::{io::Error, pin::Pin, sync::OnceLock};
 use tokio::io::{AsyncRead, ReadBuf};
 
-pub const DEFAULT_BUF_SIZE: usize = 64 * KB;
+const DEFAULT_BUF_SIZE: usize = 64 * KB;
+const POOL_SIZE: usize = 128;
 
 pub struct BufReader<R> {
     inner: R,
-    buf: Box<[u8]>,
+    buf: BytesMut,
     pos: usize,
     end: usize,
     eof: bool,
@@ -18,22 +21,13 @@ pub struct BufReader<R> {
 
 impl<R: AsyncRead + Unpin> BufReader<R> {
     pub fn new(inner: R) -> BufReader<R> {
-        BufReader::with_capacity(DEFAULT_BUF_SIZE, inner)
-    }
-
-    pub fn with_capacity(end: usize, inner: R) -> BufReader<R> {
         BufReader {
             inner,
-            buf: Box::from(vec![0u8; end]),
+            buf: pool().acquire(),
             pos: 0,
             end: 0,
             eof: false,
         }
-    }
-
-    #[allow(dead_code)]
-    pub fn into_inner(self) -> R {
-        self.inner
     }
 
     #[allow(dead_code)]
@@ -95,9 +89,45 @@ impl<R: AsyncRead + Unpin> BufReader<R> {
 
     pub fn len(&self) -> usize {
         self.end - self.pos
-    } 
+    }
 
     pub fn consume(&mut self, amt: usize) {
         self.pos = (self.pos + amt).min(self.end);
     }
+}
+
+impl<R> Drop for BufReader<R> {
+    fn drop(&mut self) {
+        let data = std::mem::replace(&mut self.buf, BytesMut::new());
+        pool().release(data);
+    }
+}
+
+pub struct BufferPool {
+    queue: ArrayQueue<BytesMut>,
+}
+
+impl BufferPool {
+    fn new() -> Self {
+        let queue = ArrayQueue::new(POOL_SIZE);
+        for _ in 0..POOL_SIZE / 2 {
+            let buf = BytesMut::zeroed(DEFAULT_BUF_SIZE);
+            let _ = queue.push(buf);
+        }
+        Self { queue }
+    }
+
+    pub fn acquire(&self) -> BytesMut {
+        self.queue.pop().unwrap_or_else(|| BytesMut::zeroed(DEFAULT_BUF_SIZE))
+    }
+
+    pub fn release(&self, buf: BytesMut) {
+        let _ = self.queue.push(buf);
+    }
+}
+
+static GLOBAL_POOL: OnceLock<BufferPool> = OnceLock::new();
+
+pub fn pool() -> &'static BufferPool {
+    GLOBAL_POOL.get_or_init(BufferPool::new)
 }

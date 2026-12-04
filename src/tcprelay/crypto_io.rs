@@ -1,4 +1,7 @@
-use super::{ENC_CHUNK_LEN, buf::BufReader};
+use super::{
+    ENC_CHUNK_LEN,
+    buf::{self, BufReader},
+};
 use crate::crypto::{BoxAeadDecryptor, BoxAeadEncryptor, cipher::CipherMethod, new_aead_decryptor, new_aead_encryptor};
 use byteorder::{BigEndian, ByteOrder};
 use bytes::{Bytes, BytesMut};
@@ -167,7 +170,7 @@ where
 {
     writer: W,
     cipher: BoxAeadEncryptor,
-    enc_data: Box<[u8]>,
+    enc_data: BytesMut,
     remaining: BytesMut,
     pos: usize,
     payload_len: usize,
@@ -185,7 +188,7 @@ where
         AeadEncryptorWriter {
             writer: w,
             cipher: new_aead_encryptor(method, &key_derive_from_pass, &salt),
-            enc_data: Box::from(vec![0u8; ENC_CHUNK_LEN]),
+            enc_data: buf::pool().acquire(),
             remaining: BytesMut::new(),
             pos: 0,
             payload_len,
@@ -262,5 +265,12 @@ where
 
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context) -> Poll<Result<(), Error>> {
         Pin::new(&mut self.get_mut().writer).poll_shutdown(cx)
+    }
+}
+
+impl<W: AsyncWrite + Unpin> Drop for AeadEncryptorWriter<W> {
+    fn drop(&mut self) {
+        let data = std::mem::replace(&mut self.enc_data, BytesMut::new());
+        buf::pool().release(data);
     }
 }
