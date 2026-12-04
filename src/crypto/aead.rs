@@ -9,7 +9,7 @@ impl AeadDecryptor {
     pub fn decrypt(&mut self, in_out: &mut [u8]) -> io::Result<()>
     {
         match self {
-            AeadDecryptor::Ring(cipher) => cipher.decrypt(in_out)
+            Self::Ring(cipher) => cipher.decrypt(in_out)
         }
     }
 }
@@ -23,7 +23,7 @@ impl AeadEncryptor {
      pub fn encrypt(&mut self, in_out: &mut [u8]) -> io::Result<()>
      {
         match self {
-            AeadEncryptor::Ring(cipher) => cipher.encrypt(in_out)
+            Self::Ring(cipher) => cipher.encrypt(in_out)
         }
      }
 }
