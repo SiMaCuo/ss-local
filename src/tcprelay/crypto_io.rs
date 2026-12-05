@@ -1,4 +1,5 @@
 use super::{
+    ENC_BUFF_SIZE,
     ENC_CHUNK_LEN,
     buf::{self, BufReader},
 };
@@ -187,7 +188,7 @@ where
         AeadEncryptorWriter {
             writer: w,
             cipher: new_aead_encryptor(method, &key_derive_from_pass, &salt),
-            enc_data: buf::pool().acquire(),
+            enc_data: buf::pool().acquire(ENC_BUFF_SIZE),
             remaining: BytesMut::new(),
             pos: 0,
             payload_len,
@@ -270,6 +271,6 @@ where
 impl<W: AsyncWrite + Unpin> Drop for AeadEncryptorWriter<W> {
     fn drop(&mut self) {
         let data = std::mem::replace(&mut self.enc_data, BytesMut::new());
-        buf::pool().release(data);
+        buf::pool().release(ENC_BUFF_SIZE, data);
     }
 }

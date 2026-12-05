@@ -1,4 +1,4 @@
-use super::{buf, timeout::*};
+use super::{RCV_BUFF_SIZE, buf, timeout::*};
 use bytes::BytesMut;
 use core::task::{
     Context,
@@ -45,7 +45,7 @@ where
             writer,
             act,
             read_done: false,
-            buf: buf::pool().acquire(),
+            buf: buf::pool().acquire(RCV_BUFF_SIZE),
             pos: 0,
             cap: 0,
             amt: 0,
@@ -140,6 +140,6 @@ where
 impl<R: ?Sized, W: ?Sized> Drop for CopyInto<'_, R, W> {
     fn drop(&mut self) {
         let data = std::mem::replace(&mut self.buf, BytesMut::new());
-        buf::pool().release(data);
+        buf::pool().release(RCV_BUFF_SIZE, data);
     }
 }

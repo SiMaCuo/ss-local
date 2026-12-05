@@ -1,4 +1,4 @@
-use super::KB;
+use super::{ENC_BUFF_SIZE, RCV_BUFF_SIZE};
 use bytes::BytesMut;
 use core::task::{
     Context,
@@ -8,8 +8,8 @@ use crossbeam_queue::ArrayQueue;
 use std::{io::Error, pin::Pin, sync::OnceLock};
 use tokio::io::{AsyncRead, ReadBuf};
 
-const DEFAULT_BUF_SIZE: usize = 64 * KB;
 const POOL_SIZE: usize = 128;
+const SIZES: [usize; 2] = [RCV_BUFF_SIZE, ENC_BUFF_SIZE];
 
 pub struct BufReader<R> {
     inner: R,
@@ -23,7 +23,7 @@ impl<R: AsyncRead + Unpin> BufReader<R> {
     pub fn new(inner: R) -> BufReader<R> {
         BufReader {
             inner,
-            buf: pool().acquire(),
+            buf: pool().acquire(RCV_BUFF_SIZE),
             pos: 0,
             end: 0,
             eof: false,
@@ -99,33 +99,54 @@ impl<R: AsyncRead + Unpin> BufReader<R> {
 impl<R> Drop for BufReader<R> {
     fn drop(&mut self) {
         let data = std::mem::replace(&mut self.buf, BytesMut::new());
-        pool().release(data);
+        pool().release(RCV_BUFF_SIZE, data);
     }
 }
 
+
 pub struct BufferPool {
-    queue: ArrayQueue<BytesMut>,
+    queues: Vec<ArrayQueue<BytesMut>>,
 }
 
 impl BufferPool {
     fn new() -> Self {
-        let queue = ArrayQueue::new(POOL_SIZE);
-        for _ in 0..POOL_SIZE / 2 {
-            let buf = BytesMut::zeroed(DEFAULT_BUF_SIZE);
-            let _ = queue.push(buf);
+        let queues = SIZES
+            .iter()
+            .map(|&size| {
+                let q = ArrayQueue::new(POOL_SIZE);
+                for _ in 0..POOL_SIZE / 2 {
+                    let _ = q.push(BytesMut::zeroed(size));
+                }
+                q
+            })
+            .collect();
+        Self { queues }
+    }
+
+    fn index_of(size: usize) -> Option<usize> {
+        SIZES.iter().position(|&s| s == size)
+    }
+
+    pub fn acquire(&self, size: usize) -> BytesMut {
+        match Self::index_of(size) {
+            Some(i) => self.queues[i]
+                .pop()
+                .unwrap_or_else(|| BytesMut::zeroed(size)),
+            None => panic!("only 16K and 64K buffer size supported, acquire{size}."),
         }
-        Self { queue }
     }
 
-    pub fn acquire(&self) -> BytesMut {
-        self.queue.pop().unwrap_or_else(|| BytesMut::zeroed(DEFAULT_BUF_SIZE))
-    }
-
-    pub fn release(&self, buf: BytesMut) {
-        if buf.len() != DEFAULT_BUF_SIZE || self.queue.len() > POOL_SIZE {
+    pub fn release(&self, size: usize, buf: BytesMut) {
+        if buf.len() != size {
+            return
+        }
+        let Some(i) = Self::index_of(size) else {
             return;
+        };
+        let q = &self.queues[i];
+        if q.len() < POOL_SIZE {
+            let _ = q.push(buf);
         }
-        let _ = self.queue.push(buf);
     }
 }
 
