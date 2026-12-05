@@ -18,7 +18,6 @@ impl Activity {
 
     pub fn touch(&self) {
         let now = self.base.elapsed().as_secs();
-        // 同一秒内不重复写,避免多核 cache line 抖动
         if self.last_secs.load(Relaxed) != now {
             self.last_secs.store(now, Relaxed);
         }
@@ -33,7 +32,7 @@ impl Activity {
 pub async fn idle_timeouts(act: &Activity, check_every: Duration, timeouts: Duration) {
     let mut tick = interval(check_every);
     tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    tick.tick().await; // 第一个 tick 立即返回,先消耗掉
+    tick.tick().await; 
     loop {
         tick.tick().await;
         if act.idle_for() >= timeouts {
