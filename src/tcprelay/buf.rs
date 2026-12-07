@@ -143,10 +143,7 @@ impl BufferPool {
         let Some(i) = Self::index_of(size) else {
             return;
         };
-        let q = &self.queues[i];
-        if q.len() < POOL_SIZE {
-            let _ = q.push(buf);
-        }
+        let _ = self.queues[i].push(buf);
     }
 }
 
